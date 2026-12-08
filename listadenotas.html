@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta de Notas Privada</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; background-color: #f0f4f8; margin: 0; }
+        .card { background: white; padding: 35px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; max-width: 450px; width: 100%; box-sizing: border-box; }
+        h2 { color: #1a365d; margin-top: 0; font-size: 24px; }
+        p { color: #627d98; font-size: 15px; line-height: 1.5; }
+        input[type="text"] { width: 100%; padding: 14px; margin: 20px 0; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 16px; transition: all 0.3s; box-sizing: border-box; text-align: center; font-weight: bold; letter-spacing: 1px; }
+        input[type="text"]:focus { border-color: #3182ce; outline: none; box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.2); }
+        button { background-color: #3182ce; color: white; border: none; padding: 14px 24px; border-radius: 8px; cursor: pointer; font-size: 16px; width: 100%; font-weight: bold; transition: background 0.2s; }
+        button:hover { background-color: #2b6cb0; }
+        .error { color: #e53e3e; margin-top: 15px; font-size: 14px; font-weight: 600; }
+        .hidden { display: none; }
+        .nota-box { background: #f8fafc; padding: 22px; border-top: 4px solid #3182ce; margin-top: 25px; text-align: left; border-radius: 6px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02); }
+        .nota-item { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 15px; color: #334e68; border-bottom: 1px dashed #e2e8f0; padding-bottom: 8px; }
+        .nota-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .nota-final { font-size: 22px; font-weight: bold; color: #2f855a; display: flex; justify-content: space-between; align-items: center; border-top: 2px solid #cbd5e1; padding-top: 12px; margin-top: 15px; }
+        .reprobado { color: #c53030; }
+        .btn-volver { background-color: #486581; margin-top: 20px; }
+        .btn-volver:hover { background-color: #334e68; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <!-- Formulario de Consulta -->
+    <div id="consulta-section">
+        <h2>Consulta de Notas</h2>
+        <p>Introduce tu código de estudiante para ver la calificación de tu examen de manera privada.</p>
+        <input type="text" id="codigoEstudiante" placeholder="Ingresa tu código aquí..." autocomplete="off">
+        <button onclick="buscarNota()">Ver mi Nota</button>
+        <div id="error-msg" class="error"></div>
+    </div>
+
+    <!-- Resultados del Alumno -->
+    <div id="resultado-section" class="hidden">
+        <h2>Resultado del Examen</h2>
+        <div class="nota-box">
+            <div class="nota-item"><strong>Estudiante:</strong> <span id="res-nombre"></span></div>
+            <div class="nota-item"><strong>Código:</strong> <span id="res-codigo"></span></div>
+            <div class="nota-item"><strong>Horario de Grupo:</strong> <span id="res-grupo"></span></div>
+            <div class="nota-final"><strong>Nota Examen:</strong> <span id="res-final"></span></div>
+        </div>
+        <button class="btn-volver" onclick="regresar()">Consultar otro código</button>
+    </div>
+</div>
+
+<script>
+// BASE DE DATOS UNIFICADA (Nombres, Códigos y Notas de la imagen)
+const listaAlumnos = {
+    // Grupo: Lunes 11-1pm
+    "20230120": { nombre: "Ayala Huamán, Lizhet Analí", grupo: "Lunes 11:00 AM - 1:00 PM", nota: "15" },
+    "20220506": { nombre: "Mishell Takeshi Gálvez Andia", grupo: "Lunes 11:00 AM - 1:00 PM", nota: "9" },
+    "20230503": { nombre: "Lope Quispe, William Walter", grupo: "Lunes 11:00 AM - 1:00 PM", nota: "9.5" },
+    "20232114": { nombre: "Figueroa Taipe, Kristell Rosmery", grupo: "Lunes 11:00 AM - 1:00 PM", nota: "7.5" },
+    "20233801": { nombre: "Quispe Huaytalla, Wilder Andree", grupo: "Lunes 11:00 AM - 1:00 PM", nota: "12.4" },
+    "20222115": { nombre: "Quispe Fernandez, Lea Rosario", grupo: "Lunes 11:00 AM - 1:00 PM", nota: "8.6" },
+    "20230114": { nombre: "Montes Montes, Mylenne Milagros", grupo: "Lunes 11:00 AM - 1:00 PM", nota: "8.6" },
+
+    // Grupo: Martes 4-6 pm
+    "20232506": { nombre: "Marquez Fernández, Milena Dulcemaria", grupo: "Martes 4:00 PM - 6:00 PM", nota: "7.2" },
+    "20210101": { nombre: "Huamani Laura, Diana Carolina", grupo: "Martes 4:00 PM - 6:00 PM", nota: "6.2" },
+    "20232508": { nombre: "Ccasani Huamán, Yulisa", grupo: "Martes 4:00 PM - 6:00 PM", nota: "8" },
+    "20232501": { nombre: "Atao Condori, Alex Sebastián", grupo: "Martes 4:00 PM - 6:00 PM", nota: "18" },
+    "20210112": { nombre: "Perez Muñoz, Yen Yomer", grupo: "Martes 4:00 PM - 6:00 PM", nota: "5.1" },
+    "20232120": { nombre: "Jerí Durand, Denis", grupo: "Martes 4:00 PM - 6:00 PM", nota: "7.1" },
+    "20232502": { nombre: "Rojas Tucta, Jorge Smit", grupo: "Martes 4:00 PM - 6:00 PM", nota: "12.8" },
+
+    // GRUPO: LUNES 9:00-11:00am
+    "20190125": { nombre: "Medina Ramirez, Randolf Erick", grupo: "Lunes 9:00 AM - 11:00 AM", nota: "NSP" },
+    "20220301": { nombre: "Palomino Lagos, Alex Rudy", grupo: "Lunes 9:00 AM - 11:00 AM", nota: "12" },
+    "20232601": { nombre: "Huamani Choque, Jhone Rodne", grupo: "Lunes 9:00 AM - 11:00 AM", nota: "9" },
+    "20223301": { nombre: "Zevallos Landa, Evelin", grupo: "Lunes 9:00 AM - 11:00 AM", nota: "8" },
+    "20202114": { nombre: "Jorge Lima, Emerzon Yunior", grupo: "Lunes 9:00 AM - 11:00 AM", nota: "11.7" },
+    "20202302": { nombre: "Ñahui Carbajal, Ruth Yuli", grupo: "Lunes 9:00 AM - 11:00 AM", nota: "12.4" },
+    "20202123": { nombre: "Donayres Cuya, Sulmira", grupo: "Lunes 9:00 AM - 11:00 AM", nota: "12.3" },
+
+    // GRUPO : MIERCOLES DE 11AM - 1PM
+    "20222302": { nombre: "CORDERO MUÑOZ, Maura Alicia", grupo: "Miércoles 11:00 AM - 1:00 PM", nota: "10.7" },
+    "20232509": { nombre: "CAILLAHUA CCAICO, Karol Anali", grupo: "Miércoles 11:00 AM - 1:00 PM", nota: "8.5" },
+    "20230508": { nombre: "RAMOS VARGAS, Juan Jose", grupo: "Miércoles 11:00 AM - 1:00 PM", nota: "11" },
+    "20202112": { nombre: "Palomino Flores, Anthony Paul", grupo: "Miércoles 11:00 AM - 1:00 PM", nota: "9.3" },
+    "20232122": { nombre: "Altamirano Alfaro, Dayron Jesus", grupo: "Miércoles 11:00 AM - 1:00 PM", nota: "9.2" },
+    "20210303": { nombre: "Maricruz Condoli Romani", grupo: "Miércoles 11:00 AM - 1:00 PM", nota: "7.5" },
+
+    // Grupo: Martes 9-11 am
+    "20222502": { nombre: "Wilver Carrasco Atoccsa", grupo: "Martes 9:00 AM - 11:00 AM", nota: "11" },
+    "20210503": { nombre: "Godoy Avalos, Nancy Karina", grupo: "Martes 9:00 AM - 11:00 AM", nota: "12.4" },
+    "20230506": { nombre: "Sandoval Ninasaumi, Edney Yuliza", grupo: "Martes 9:00 AM - 11:00 AM", nota: "11" },
+    "20220504": { nombre: "Conislla Chavez, Xiomara Romina", grupo: "Martes 9:00 AM - 11:00 AM", nota: "13.8" },
+    "20232111": { nombre: "Garamendi Ramos, Rony Fran", grupo: "Martes 9:00 AM - 11:00 AM", nota: "9" },
+    "20180504": { nombre: "Andia Alvarado, Víctor Alejandro", grupo: "Martes 9:00 AM - 11:00 AM", nota: "9.6" },
+    "20202103": { nombre: "Susan Luz Yupari Gutiérrez", grupo: "Martes 9:00 AM - 11:00 AM", nota: "13" }
+};
+
+function buscarNota() {
+    const codigoInput = document.getElementById('codigoEstudiante').value.trim();
+    const errorMsg = document.getElementById('error-msg');
+    const consultaSection = document.getElementById('consulta-section');
+    const resultadoSection = document.getElementById('resultado-section');
+    const notaFinalSpan = document.getElementById('res-final');
+
+    if (listaAlumnos[codigoInput]) {
+        errorMsg.innerText = ""; 
+        
+        document.getElementById('res-nombre').innerText = listaAlumnos[codigoInput].nombre;
+        document.getElementById('res-codigo').innerText = codigoInput;
+        document.getElementById('res-grupo').innerText = listaAlumnos[codigoInput].grupo;
+        
+        const notaValor = listaAlumnos[codigoInput].nota;
+        notaFinalSpan.innerText = notaValor;
+
+        // Estilo visual: Si la nota es menor de 10.5 o es NSP, se pone en rojo.
+        const notaNumerica = parseFloat(notaValor);
+        if (notaValor === "NSP" || (!isNaN(notaNumerica) && notaNumerica < 10.5)) {
+            notaFinalSpan.className = "reprobado";
+        } else {
+            notaFinalSpan.className = "";
+        }
+
+        consultaSection.classList.add('hidden');
+        resultadoSection.classList.remove('hidden');
+    } else {
+        errorMsg.innerText = "Código no encontrado. Asegúrate de escribirlo correctamente.";
+    }
+}
+
+function regresar() {
+    document.getElementById('codigoEstudiante').value = "";
+    document.getElementById('consulta-section').classList.remove('hidden');
+    document.getElementById('resultado-section').classList.add('hidden');
+}
+</script>
+
+</body>
+</html>
